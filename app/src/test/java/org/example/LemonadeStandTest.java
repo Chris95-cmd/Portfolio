@@ -350,35 +350,18 @@ public class LemonadeStandTest {
     }
 
     @Test
-    void netWorthIncludesIngredientsAtMarketPrice() {
-        stand.buyIngredients(10, 4);
-        assertEquals(10000, stand.getNetWorth());
-    }
-
-    @Test
-    void notBankruptWhileNetWorthIsPositive() {
+    void notBankruptWithExactlyZeroCash() {
+        stand.buyIngredients(70, 0); // $30 left
         stand.payRent();
-        stand.payRent();
-        stand.payRent();
-        assertEquals(1000, stand.getNetWorth());
+        assertEquals(0, stand.getCash());
         assertFalse(stand.isBankrupt());
     }
 
     @Test
-    void bankruptWhenNetWorthBelowZero() {
-        for (int i = 0; i < 4; i++) {
-            stand.payRent();
-        }
-        assertEquals(-2000, stand.getNetWorth());
+    void bankruptWhenCashBelowZeroEvenWithLemons() {
+        stand.buyIngredients(100, 0);
+        stand.payRent();
         assertTrue(stand.isBankrupt());
-    }
-
-    @Test
-    void ingredientsCountTowardNetWorthSoRentAloneDoesNotBankruptYou() {
-        stand.buyIngredients(100, 0); // cash 0, lemons worth $100
-        stand.payRent();              // cash -$30, net worth $70
-        assertEquals(7000, stand.getNetWorth());
-        assertFalse(stand.isBankrupt());
     }
 
     // ----- Fluctuating prices -----
@@ -454,5 +437,100 @@ public class LemonadeStandTest {
         assertEquals(4, stand.adjustCustomers(5)); // 4.0
         assertEquals(3, stand.adjustCustomers(4)); // 3.2
         assertEquals(2, stand.adjustCustomers(2)); // 1.6
+    }
+
+    @Test
+    void upgradeNeedsEnoughCash() {
+        assertFalse(stand.buyUpgrade());
+        assertFalse(stand.isUpgraded());
+        assertEquals(10000, stand.getCash());
+    }
+
+    @Test
+    void upgradeChangesPricesRentAndCustomers() {
+        earnMoney();
+        assertTrue(stand.buyUpgrade());
+        assertEquals(80, stand.getLemonPrice());
+        assertEquals(40, stand.getSugarPrice());
+        assertEquals(LemonadeStand.UPGRADED_RENT, stand.getDailyRent());
+        assertEquals(120, stand.adjustCustomers(100));
+    }
+
+    @Test
+    void upgradeOnlyWorksOnce() {
+        earnMoney();
+        earnMoney();
+        assertTrue(stand.buyUpgrade());
+        int cashAfter = stand.getCash();
+        assertFalse(stand.buyUpgrade());
+        assertEquals(cashAfter, stand.getCash());
+    }
+
+    @Test
+    void buyCookiesCostsCash() {
+        assertTrue(stand.buyCookies(10));
+        assertEquals(10, stand.getCookies());
+        assertEquals(9500, stand.getCash());
+    }
+
+    @Test
+    void buyCookiesRejectsBadAmounts() {
+        assertFalse(stand.buyCookies(-1));
+        assertFalse(stand.buyCookies(Integer.MAX_VALUE));
+        assertEquals(10000, stand.getCash());
+    }
+
+    @Test
+    void sellCookiesEarnsMoneyAndRemovesLeftovers() {
+        stand.buyCookies(100);
+        assertEquals(35, stand.sellCookies(100)); // 100 * 0.5 * 0.7
+        assertEquals(5000 + 35 * 150, stand.getCash());
+        assertEquals(0, stand.getCookies());
+    }
+
+    @Test
+    void cannotSellMoreCookiesThanYouHave() {
+        stand.buyCookies(3);
+        assertEquals(3, stand.sellCookies(100));
+    }
+
+    @Test
+    void expensiveCookiesDoNotSell() {
+        stand.buyCookies(10);
+        stand.setCookiePrice(LemonadeStand.MAX_COOKIE_DEMAND_PRICE);
+        assertEquals(0, stand.sellCookies(100));
+    }
+
+    @Test
+    void raccoonsStealHalfRoundedDown() {
+        stand.buyIngredients(11, 4);
+        stand.raccoonAttack();
+        assertEquals(6, stand.getLemons());
+        assertEquals(2, stand.getSugar());
+    }
+
+    @Test
+    void defenseStopsRaccoons() {
+        stand.buyIngredients(10, 4);
+        assertTrue(stand.buyRaccoonDefense());
+        stand.raccoonAttack();
+        assertEquals(10, stand.getLemons());
+        assertEquals(4, stand.getSugar());
+        assertFalse(stand.buyRaccoonDefense());
+    }
+
+    @Test
+    void defenseNeedsEnoughCash() {
+        stand.buyIngredients(50, 0);
+        assertFalse(stand.buyRaccoonDefense());
+        assertFalse(stand.hasRaccoonDefense());
+    }
+
+    private void earnMoney() {
+        for (int i = 0; i < 3; i++) {
+            stand.buyIngredients(52, 26);
+            stand.makePitchers(13);
+            stand.sellLemonade(100);
+        }
     }
 }

@@ -22,7 +22,7 @@ public class App {
             boolean quit = runPreparationPhase(stand, input);
             if (quit) {
                 System.out.println("Thanks for playing! You made it to day " + stand.getDay()
-                        + " with a net worth of " + formatMoney(stand.getNetWorth()) + ".");
+                        + " with " + formatMoney(stand.getCash()) + " in cash.");
                 break;
             }
             runSellingPhase(stand, random);
@@ -37,9 +37,23 @@ public class App {
             describePriceChange("lemons", "lemon", stand.getLemonPrice(), stand.getPreviousLemonPrice());
             describePriceChange("sugar", "cup of sugar", stand.getSugarPrice(), stand.getPreviousSugarPrice());
         }
+        runRaccoonAttack(stand);
+        int cashBefore = stand.getCash();
         stand.payRent();
-        System.out.println("Rent is due! You paid your landlord " + formatMoney(LemonadeStand.DAILY_RENT)
-                + ". Your net worth is now " + formatMoney(stand.getNetWorth()) + ".");
+        System.out.println("Rent is due! You paid your landlord " + formatMoney(stand.getDailyRent()) + ".");
+        System.out.println("Cash: " + formatMoney(cashBefore) + " - " + formatMoney(stand.getDailyRent())
+                + " rent = " + formatMoney(stand.getCash()));
+    }
+    private static void runRaccoonAttack(LemonadeStand stand) {
+        int lemonsBefore = stand.getLemons();
+        int sugarBefore = stand.getSugar();
+        stand.raccoonAttack();
+        int lemonsStolen = lemonsBefore - stand.getLemons();
+        int sugarStolen = sugarBefore - stand.getSugar();
+        if (lemonsStolen > 0 || sugarStolen > 0) {
+            System.out.println("Raccoons attacked! They stole " + lemonsStolen + " lemons and "
+                    + sugarStolen + " cups of sugar.");
+        }
     }
     private static void describePriceChange(String goods, String unit, int price, int previous) {
         String text = "Today's price of " + goods + " is " + formatMoney(price) + " per " + unit + ".";
@@ -62,10 +76,12 @@ public class App {
             printStatus(stand);
             System.out.println("1. Purchase Ingredients");
             System.out.println("2. Tweak the Recipe");
-            System.out.println("3. Set the Price");
+            System.out.println("3. Set the Prices");
             System.out.println("4. Make Pitchers of Lemonade");
-            System.out.println("5. Move Onto the Selling Phase");
-            System.out.println("6. Quit");
+            System.out.println("5. Upgrade Your Shop (" + formatMoney(LemonadeStand.UPGRADE_COST) + ")");
+            System.out.println("6. Buy Raccoon Defense (" + formatMoney(LemonadeStand.DEFENSE_COST) + ")");
+            System.out.println("7. Move Onto the Selling Phase");
+            System.out.println("8. Quit");
             System.out.println();
             System.out.print("What would you like to do? ");
             String choice = input.nextLine().trim();
@@ -80,8 +96,12 @@ public class App {
             } else if (choice.equals("4")) {
                 makePitchers(stand, input);
             } else if (choice.equals("5")) {
-                preparing = false;
+                upgradeShop(stand);
             } else if (choice.equals("6")) {
+                buyDefense(stand);
+            } else if (choice.equals("7")) {
+                preparing = false;
+            } else if (choice.equals("8")) {
                 return true;
             } else {
                 System.out.println("Invalid choice, try again.");
@@ -90,9 +110,32 @@ public class App {
         return false;
     }
 
+    private static void upgradeShop(LemonadeStand stand) {
+        if (stand.isUpgraded()) {
+            System.out.println("You already upgraded your shop.");
+        } else if (stand.buyUpgrade()) {
+            System.out.println("Welcome to your new building! Lemons and sugar are now cheaper,");
+            System.out.println("more customers will visit, and daily rent is now "
+                    + formatMoney(stand.getDailyRent()) + ".");
+        } else {
+            System.out.println("Sorry, you don't have enough cash to upgrade.");
+        }
+    }
+
+    private static void buyDefense(LemonadeStand stand) {
+        if (stand.hasRaccoonDefense()) {
+            System.out.println("You already have a raccoon defense system.");
+        } else if (stand.buyRaccoonDefense()) {
+            System.out.println("Defense system installed! Raccoons can't steal from you anymore.");
+        } else {
+            System.out.println("Sorry, you don't have enough cash for the defense system.");
+        }
+    }
+
     private static void purchaseIngredients(LemonadeStand stand, Scanner input) {
         System.out.println("Lemons are " + formatMoney(stand.getLemonPrice()) + " each");
         System.out.println("Sugar is " + formatMoney(stand.getSugarPrice()) + " per cup");
+        System.out.println("Cookies are " + formatMoney(LemonadeStand.COOKIE_COST) + " each");
         System.out.println();
 
         int lemons = readInt(input, "How many lemons do you want to buy? ", 0);
@@ -100,12 +143,18 @@ public class App {
         System.out.println();
 
         if (lemons == 0 && sugar == 0) {
-            System.out.println("You didn't buy anything.");
+            System.out.println("You didn't buy any lemons or sugar.");
         } else if (stand.buyIngredients(lemons, sugar)) {
             System.out.println("Great! Transaction complete!");
         } else {
             System.out.println("Sorry, that would cost " + formatMoney(stand.getCost(lemons, sugar))
                     + " but you only have " + formatMoney(stand.getCash()) + ".");
+        }
+        int cookies = readInt(input, "How many cookies do you want to buy? ", 0);
+        if (stand.buyCookies(cookies)) {
+            System.out.println("You bought " + cookies + " cookies.");
+        } else {
+            System.out.println("Sorry, you don't have enough cash for that many cookies.");
         }
     }
 
@@ -134,6 +183,12 @@ public class App {
                     + formatMoney(cents) + " = " + formatMoney(pitcherPrice) + " total.");
         } else {
             System.out.println("That price doesn't work. Your price was not changed.");
+        }
+        int cookieCents = readPriceInCents(input, "How much will you sell one cookie for? $");
+        if (stand.setCookiePrice(cookieCents)) {
+            System.out.println("Each cookie is " + formatMoney(cookieCents) + ".");
+        } else {
+            System.out.println("That price doesn't work. Your cookie price was not changed.");
         }
     }
 
@@ -178,6 +233,14 @@ public class App {
         System.out.println(result.customers + " customers visited your stand today! You sold "
                 + result.cupsSold + " cups of lemonade for " + formatMoney(result.revenue) + ".");
 
+        int cookiesStocked = stand.getCookies();
+        int cookiesSold = stand.sellCookies(result.customers);
+        System.out.println("You sold " + cookiesSold + " cookies for "
+                + formatMoney((long) cookiesSold * stand.getCookiePrice()) + ".");
+        if (cookiesStocked > cookiesSold) {
+            System.out.println("Your family ate the " + (cookiesStocked - cookiesSold) + " leftover cookies.");
+        }
+
         if (!hadLemonade) {
             System.out.println("You didn't make any lemonade, so everyone left disappointed.");
         } else if (price >= LemonadeStand.MAX_LEMONADE_PRICE) {
@@ -206,8 +269,21 @@ public class App {
         System.out.println("Sugar (Cups): " + stand.getSugar());
         System.out.println("Water (Cups): Infinity");
         System.out.println("Current Pitchers: " + stand.getPitchers());
+        System.out.println("Cookies: " + stand.getCookies());
+        System.out.println("Lemonade Price: " + formatMoney(stand.getPricePerCup()) + " per cup");
+        System.out.println("Cookie Price: " + formatMoney(stand.getCookiePrice()) + " each");
+        if (stand.isUpgraded()) {
+            System.out.println("Shop: Upgraded");
+        } else {
+            System.out.println("Shop: Original");
+        }
+        if (stand.hasRaccoonDefense()) {
+            System.out.println("Raccoon Defense: Yes");
+        } else {
+            System.out.println("Raccoon Defense: No");
+        }
+        System.out.println("Daily Rent: " + formatMoney(stand.getDailyRent()));
         System.out.println("Cash: " + formatMoney(stand.getCash()));
-        System.out.println("Net Worth: " + formatMoney(stand.getNetWorth()));
         System.out.println();
     }
 

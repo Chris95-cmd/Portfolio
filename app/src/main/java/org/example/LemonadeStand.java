@@ -14,6 +14,16 @@ public class LemonadeStand {
     public static final int MAX_LEMONADE_PRICE = 500;
     public static final double MAX_PRICE_SWING = 0.05;
 
+    public static final int UPGRADE_COST = 20000;
+    public static final int UPGRADED_RENT = 5000;
+    public static final double UPGRADE_DISCOUNT = 0.20;
+    public static final double UPGRADE_CUSTOMER_MULTIPLIER = 1.5;
+
+    public static final int COOKIE_COST = 50;
+    public static final int STARTING_COOKIE_PRICE = 150;
+    public static final int MAX_COOKIE_DEMAND_PRICE = 500;
+
+    public static final int DEFENSE_COST = 7500;
 
     private int cash;
     private int lemons;
@@ -30,6 +40,10 @@ public class LemonadeStand {
     private int sugarPerPitcher;
     private int waterPerPitcher;
     private int pricePerCup;
+    private boolean upgraded;
+    private boolean raccoonDefense;
+    private int cookies;
+    private int cookiePrice;
 
     public LemonadeStand() {
         cash = STARTING_CASH;
@@ -45,16 +59,26 @@ public class LemonadeStand {
         sugarPerPitcher = 2;
         waterPerPitcher = 6;
         pricePerCup = 100;
+        upgraded = false;
+        raccoonDefense = false;
+        cookies = 0;
+        cookiePrice = STARTING_COOKIE_PRICE;
     }
 
     public long getCost(int lemonsToBuy, int sugarToBuy) {
         return (long) lemonsToBuy * getLemonPrice() + (long) sugarToBuy * getSugarPrice();
     }
     public int getLemonPrice() {
+        if (upgraded) {
+            return (int) Math.round(lemonMarketPrice * (1 - UPGRADE_DISCOUNT));
+        }
         return (int) Math.round(lemonMarketPrice);
     }
 
     public int getSugarPrice() {
+        if (upgraded) {
+            return (int) Math.round(sugarMarketPrice * (1 - UPGRADE_DISCOUNT));
+        }
         return (int) Math.round(sugarMarketPrice);
     }
 
@@ -77,13 +101,17 @@ public class LemonadeStand {
         return Math.max(1.0, price * (1 + change));
     }
     public void payRent() {
-        cash -= DAILY_RENT;
+        cash -= getDailyRent();
     }
-    public long getNetWorth() {
-        return (long) cash + (long) lemons * getLemonPrice() + (long) sugar * getSugarPrice();
+    public int getDailyRent() {
+        if (upgraded) {
+            return UPGRADED_RENT;
+        }
+        return DAILY_RENT;
     }
+
     public boolean isBankrupt() {
-        return getNetWorth() < 0;
+        return cash < 0;
     }
     public int adjustCustomers(int rawCustomers) {
         if (pricePerCup <= 0) {
@@ -93,6 +121,9 @@ public class LemonadeStand {
             return 0;
         }
         double multiplier = 1.0 - (double) pricePerCup / MAX_LEMONADE_PRICE;
+        if (upgraded) {
+            multiplier = multiplier * UPGRADE_CUSTOMER_MULTIPLIER;
+        }
         return (int) Math.round(rawCustomers * multiplier);
     }
 
@@ -162,6 +193,76 @@ public class LemonadeStand {
         pitchers = 0;
         day++;
         return result;
+    }
+
+    public boolean buyUpgrade() {
+        if (upgraded || cash < UPGRADE_COST) {
+            return false;
+        }
+        cash -= UPGRADE_COST;
+        upgraded = true;
+        return true;
+    }
+
+    public boolean buyRaccoonDefense() {
+        if (raccoonDefense || cash < DEFENSE_COST) {
+            return false;
+        }
+        cash -= DEFENSE_COST;
+        raccoonDefense = true;
+        return true;
+    }
+
+    public void raccoonAttack() {
+        if (!raccoonDefense) {
+            lemons -= lemons / 2;
+            sugar -= sugar / 2;
+        }
+    }
+
+    public boolean buyCookies(int count) {
+        if (count < 0 || (long) count * COOKIE_COST > cash) {
+            return false;
+        }
+        cash -= count * COOKIE_COST;
+        cookies += count;
+        return true;
+    }
+
+    public boolean setCookiePrice(int cents) {
+        if (cents < MIN_PRICE || cents > MAX_PRICE) {
+            return false;
+        }
+        cookiePrice = cents;
+        return true;
+    }
+
+    public int sellCookies(int customers) {
+        int demand = 0;
+        if (cookiePrice < MAX_COOKIE_DEMAND_PRICE) {
+            double multiplier = 1.0 - (double) cookiePrice / MAX_COOKIE_DEMAND_PRICE;
+            demand = (int) Math.round(customers * 0.5 * multiplier);
+        }
+        int sold = Math.min(demand, cookies);
+        cash += sold * cookiePrice;
+        cookies = 0;
+        return sold;
+    }
+
+    public boolean isUpgraded() {
+        return upgraded;
+    }
+
+    public boolean hasRaccoonDefense() {
+        return raccoonDefense;
+    }
+
+    public int getCookies() {
+        return cookies;
+    }
+
+    public int getCookiePrice() {
+        return cookiePrice;
     }
 
     public int getCash() {
