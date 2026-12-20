@@ -358,13 +358,20 @@ public class LemonadeStandTest {
     }
 
     @Test
-    void bankruptWhenCashBelowZeroEvenWithLemons() {
+    void notBankruptWhenCashIsNegativeButIngredientsAreWorthEnough() {
         stand.buyIngredients(100, 0);
+        stand.payRent();
+        assertFalse(stand.isBankrupt());
+    }
+
+    @Test
+    void bankruptWhenNetWorthBelowZero() {
+        stand.payRent();
+        stand.payRent();
+        stand.payRent();
         stand.payRent();
         assertTrue(stand.isBankrupt());
     }
-
-    // ----- Fluctuating prices -----
 
     @Test
     void pricesStartAtStartingValues() {

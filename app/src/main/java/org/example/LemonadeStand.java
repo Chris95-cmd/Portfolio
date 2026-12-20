@@ -110,9 +110,15 @@ public class LemonadeStand {
         return DAILY_RENT;
     }
 
-    public boolean isBankrupt() {
-        return cash < 0;
+    public int getNetWorth() {
+        return cash + lemons * getLemonPrice() + sugar * getSugarPrice()
+                + cookies * COOKIE_COST;
     }
+
+    public boolean isBankrupt() {
+        return getNetWorth() < 0;
+    }
+
     public int adjustCustomers(int rawCustomers) {
         if (pricePerCup <= 0) {
             return pitchers * CUPS_PER_PITCHER;

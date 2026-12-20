@@ -1,5 +1,6 @@
 package org.example;
 
+import java.util.NoSuchElementException;
 import java.util.Random;
 import java.util.Scanner;
 
@@ -11,21 +12,26 @@ public class App {
 
         System.out.println("Welcome to My Lemonade Stand!");
 
-        while (true) {
-            startNewDay(stand, random);
-            if (stand.isBankrupt()) {
-                System.out.println();
-                System.out.println("Game over! You made it to day " + stand.getDay()
-                        + " before going bankrupt!");
-                break;
+        try {
+            while (true) {
+                startNewDay(stand, random);
+                if (stand.isBankrupt()) {
+                    System.out.println();
+                    System.out.println("Game over! You made it to day " + stand.getDay()
+                            + " before going bankrupt!");
+                    break;
+                }
+                boolean quit = runPreparationPhase(stand, input);
+                if (quit) {
+                    System.out.println("Thanks for playing! You made it to day " + stand.getDay()
+                            + " with " + formatMoney(stand.getCash()) + " in cash.");
+                    break;
+                }
+                runSellingPhase(stand, random);
             }
-            boolean quit = runPreparationPhase(stand, input);
-            if (quit) {
-                System.out.println("Thanks for playing! You made it to day " + stand.getDay()
-                        + " with " + formatMoney(stand.getCash()) + " in cash.");
-                break;
-            }
-            runSellingPhase(stand, random);
+        } catch (NoSuchElementException e) {
+            System.out.println();
+            System.out.println("Input closed. Thanks for playing!");
         }
         input.close();
     }
@@ -242,7 +248,7 @@ public class App {
         }
 
         if (!hadLemonade) {
-            System.out.println("You didn't make any lemonade, so everyone left disappointed.");
+            System.out.println("You didn't make any lemonade, so nobody could buy a cup.");
         } else if (price >= LemonadeStand.MAX_LEMONADE_PRICE) {
             System.out.println("Your lemonade was too expensive, so nobody bought any.");
         } else if (result.customers > result.cupsSold) {
